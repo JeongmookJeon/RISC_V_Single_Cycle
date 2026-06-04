@@ -16,16 +16,17 @@ RISC-V는 축소 명령어 집합 컴퓨터(RISC) 기반의 개방형 오픈소�
 
 프로세서의 전체 구조는 하드웨어 모듈 간의 단방향/양방향 데이터 흐름과 이를 제어하기 위한 Control Unit의 제어 신호 버스로 구성됩니다.
 
-![Overall Block Diagram](./images/Overall_Block_Diagram.png)
+| 하드웨어 컴포넌트 | 핵심 기능 요약 |
+| :--- | :--- |
+| **Program Counter (PC)** | 현재 실행 중인 명령어의 주소를 저장하고, 매 클록 상승 에지마다 다음 명령어 주소(기본 PC+4 또는 분기/점프 주소)로 갱신됩니다. |
+| **Instruction Memory** | PC가 가리키는 주소의 32비트 기계어 명령어를 인출(Fetch)합니다. |
+| **Control Unit** | 명령어의 Opcode, funct3, funct7 필드를 입력받아 ALU Control, RegWrite, ALUSrc, MemRead, MemWrite, MemtoReg, Branch 등의 하드웨어 제어 신호를 생성합니다. |
+| **Register File** | 2개의 읽기 포트와 1개의 쓰기 포트를 지원하며, 지정된 레지스터 주소의 데이터를 동시에 읽고 쓸 수 있습니다. |
+| **Immediate Generator (Imm Gen)** | 명령어 타입별로 상이하게 분산된 즉치값 필드들을 추출하여 32비트 부호 확장(Sign Extension) 데이터로 재조합합니다. |
+| **ALU (Arithmetic Logic Unit)** | 제어 신호에 따라 산술 연산, 논리 연산, 대소 비교 등을 수행합니다. |
+| **Data Memory** | Load/Store 명령어 실행 시 데이터의 읽기 및 쓰기 동작이 일어나는 외부 데이터 저장소입니다. |
 
-### 핵심 하드웨어 컴포넌트 기능 요약
-* **Program Counter (PC):** 현재 실행 중인 명령어의 주소를 저장하고, 매 클록 상승 에지마다 다음 명령어 주소(기본 PC+4 또는 분기/점프 주소)로 갱신됩니다.
-* **Instruction Memory:** PC가 가리키는 주소의 32비트 기계어 명령어를 인출(Fetch)합니다.
-* **Control Unit:** 명령어의 Opcode, funct3, funct7 필드를 입력받아 ALU Control, RegWrite, ALUSrc, MemRead, MemWrite, MemtoReg, Branch 등의 하드웨어 제어 신호를 생성합니다.
-* **Register File:** 2개의 읽기 포트와 1개의 쓰기 포트를 지원하며, 지정된 레지스터 주소의 데이터를 동시에 읽고 쓸 수 있습니다.
-* **Immediate Generator (Imm Gen):** 명령어 타입별로 상이하게 분산된 즉치값 필드들을 추출하여 32비트 부호 확장(Sign Extension) 데이터로 재조합합니다.
-* **ALU (Arithmetic Logic Unit):** 제어 신호에 따라 산술 연산, 논리 연산, 대소 비교 등을 수행합니다.
-* **Data Memory:** Load/Store 명령어 실행 시 데이터의 읽기 및 쓰기 동작이 일어나는 외부 데이터 저장소입니다.
+![Overall Block Diagram](./images/Overall_Block_Diagram.png)
 
 ---
 
@@ -35,16 +36,20 @@ RISC-V는 축소 명령어 집합 컴퓨터(RISC) 기반의 개방형 오픈소�
 R-Type 명령어는 레지스터와 레지스터 간의 산술 및 논리 연산을 수행하는 구조입니다. 대표적인 명령어로 `ADD`, `SUB`, `SLL`, `SLT`, `SLTU`, `XOR`, `SRL`, `SRA`, `OR`, `AND`가 있습니다.
 
 #### 데이터패스(Datapath) 메커니즘
-1.  **Instruction Fetch:** PC 주소에 해당하는 명령어가 Instruction Memory에서 인출됩니다.
-2.  **Decode & Register Read:** 인출된 명령어의 `rs1`(bits 19:15) 및 `rs2`(bits 24:20) 주소가 Register File로 입력되어 두 개의 32비트 소스 데이터(`Read Data 1`, `Read Data 2`)가 출력됩니다. 동시에 `rd`(bits 11:7) 주소는 쓰기 레지스터 주소로 인계됩니다.
-3.  **Control Signal Activation:** Opcode(`0110011`)를 통해 `ALUSrc`는 0(ALU의 두 번째 입력으로 Register 데이터 채택)으로 설정되고, `RegWrite`는 1로 활성화됩니다. `MemtoReg`는 0으로 설정되어 ALU 결과가 레지스터로 되돌아가도록 제어합니다.
-4.  **Execution (ALU):** `funct3`와 `funct7`을 기반으로 ALU Control 모듈이 정확한 연산 코드(예: ADD의 경우 가산 연산)를 생성하여 ALU가 연산을 처리합니다.
-5.  **Write-Back:** ALU의 출력 결과가 Register File의 `Write Data` 포트로 입력되어 클록 에지에서 `rd` 레지스터에 저장됩니다.
+| 진행 단계 | 동작 명칭 | 상세 하드웨어 동작 |
+| :---: | :--- | :--- |
+| **1** | **Instruction Fetch** | PC 주소에 해당하는 명령어가 Instruction Memory에서 인출됩니다. |
+| **2** | **Decode & Register Read** | 인출된 명령어의 `rs1`(bits 19:15) 및 `rs2`(bits 24:20) 주소가 Register File로 입력되어 두 개의 32비트 소스 데이터(`Read Data 1`, `Read Data 2`)가 출력됩니다. 동시에 `rd`(bits 11:7) 주소는 쓰기 레지스터 주소로 인계됩니다. |
+| **3** | **Control Signal Activation**| Opcode(`0110011`)를 통해 `ALUSrc`는 0(ALU의 두 번째 입력으로 Register 데이터 채택)으로 설정되고, `RegWrite`는 1로 활성화됩니다. `MemtoReg`는 0으로 설정되어 ALU 결과가 레지스터로 되돌아가도록 제어합니다. |
+| **4** | **Execution (ALU)** | `funct3`와 `funct7`을 기반으로 ALU Control 모듈이 정확한 연산 코드(예: ADD의 경우 가산 연산)를 생성하여 ALU가 연산을 처리합니다. |
+| **5** | **Write-Back** | ALU의 출력 결과가 Register File의 `Write Data` 포트로 입력되어 클록 에지에서 `rd` 레지스터에 저장됩니다. |
 
 ![R-Type Datapath](./images/Rtype_1.png)
 
 #### 시뮬레이션 결과 및 파형 분석
-시뮬레이션을 통해 두 레지스터의 값이 ALU를 거쳐 지연 없이 `rd` 레지스터 파일 내부로 업데이트되는 파형을 확인하였습니다.
+| 검증 항목 | 파형 분석 결과 |
+| :--- | :--- |
+| **레지스터 쓰기 갱신** | 시뮬레이션을 통해 두 레지스터의 값이 ALU를 거쳐 지연 없이 `rd` 레지스터 파일 내부로 업데이트되는 파형을 확인하였습니다. |
 
 ![R-Type Simulation](./images/Rtype_2.png)
 
@@ -54,16 +59,20 @@ R-Type 명령어는 레지스터와 레지스터 간의 산술 및 논리 연산
 I-Type 명령어는 레지스터의 데이터와 명령어 내에 포함된 12비트 즉치값(Immediate)을 연산하거나, 메모리로부터 데이터를 로드할 때 사용됩니다. (`ADDI`, `ANDI`, `LW` 등)
 
 #### 데이터패스(Datapath) 메커니즘
-1.  **Immediate Generation:** 명령어의 상위 12비트(bits 31:20)를 추출하여 32비트로 부호 확장합니다.
-2.  **ALU Input Selection:** `ALUSrc` 제어 신호가 1로 활성화되어, ALU의 두 번째 입력으로 `Read Data 2` 대신 부호 확장된 32비트 즉치값이 선택됩니다.
-3.  **Arithmetic Execution:** `rs1` 데이터와 즉치값 간의 연산이 ALU에서 수행됩니다.
-4.  **Load Operation (LW의 경우):** ALU 연산 결과가 Data Memory의 주소(`Address`)로 입력됩니다. `MemRead` 신호가 활성화되어 해당 주소의 데이터가 메모리 밖으로 출력됩니다.
-5.  **Write-Back:** `MemtoReg` 신호가 1(Load의 경우) 또는 0(일반 연산의 경우)으로 제어되어 최종 값이 `rd` 레지스터에 저장됩니다.
+| 진행 단계 | 동작 명칭 | 상세 하드웨어 동작 |
+| :---: | :--- | :--- |
+| **1** | **Immediate Generation** | 명령어의 상위 12비트(bits 31:20)를 추출하여 32비트로 부호 확장합니다. |
+| **2** | **ALU Input Selection** | `ALUSrc` 제어 신호가 1로 활성화되어, ALU의 두 번째 입력으로 `Read Data 2` 대신 부호 확장된 32비트 즉치값이 선택됩니다. |
+| **3** | **Arithmetic Execution** | `rs1` 데이터와 즉치값 간의 연산이 ALU에서 수행됩니다. |
+| **4** | **Load Operation** | (LW의 경우) ALU 연산 결과가 Data Memory의 주소(`Address`)로 입력됩니다. `MemRead` 신호가 활성화되어 해당 주소의 데이터가 메모리 밖으로 출력됩니다. |
+| **5** | **Write-Back** | `MemtoReg` 신호가 1(Load의 경우) 또는 0(일반 연산의 경우)으로 제어되어 최종 값이 `rd` 레지스터에 저장됩니다. |
 
 ![I-Type Datapath](./images/Itype_1.png)
 
 #### 시뮬레이션 결과 및 파형 분석
-부호 확장된 음수/양수 즉치값이 연산에 정상 반영되는지, `LW` 명령어 시뮬레이션 시 메모리 주소 접근 및 레지스터 기입 동작이 타이밍 마진 내에 완결되는지 확인하였습니다.
+| 검증 항목 | 파형 분석 결과 |
+| :--- | :--- |
+| **즉치값 연산 및 메모리 접근** | 부호 확장된 음수/양수 즉치값이 연산에 정상 반영되는지, `LW` 명령어 시뮬레이션 시 메모리 주소 접근 및 레지스터 기입 동작이 타이밍 마진 내에 완결되는지 확인하였습니다. |
 
 ![I-Type Simulation](./images/Itype_2.png)
 
@@ -73,14 +82,18 @@ I-Type 명령어는 레지스터의 데이터와 명령어 내에 포함된 12�
 S-Type 명령어는 레지스터에 저장된 데이터를 외부 Data Memory에 기입하기 위한 구조입니다. 대표적인 명령어로 `SW` (Store Word)가 있습니다.
 
 #### 데이터패스(Datapath) 메커니즘
-1.  **Address Calculation:** 명령어 내에 분산되어 있는 즉치값 필드(bits 31:25 및 bits 11:7)를 Imm Gen 모듈이 취합하여 32비트 부호 확장 주소 오프셋을 생성합니다. ALU는 `rs1`에서 읽어온 기저 주소(Base Address)와 이 오프셋을 더하여 최종 메모리 타깃 주소를 계산합니다.
-2.  **Data Path Routing:** `rs2`(bits 24:20) 필드를 통해 레지스터 파일에서 읽어온 `Read Data 2` 값이 Data Memory의 `Write Data` 버스로 직접 연결됩니다.
-3.  **Control Signals:** `MemWrite` 신호가 1로 활성화되어 클록 에지에서 데이터가 메모리에 영구 기록되도록 유도합니다. 해당 타입은 레지스터 쓰기를 수행하지 않으므로 `RegWrite` 신호는 하드웨어적으로 0으로 차단됩니다.
+| 진행 단계 | 동작 명칭 | 상세 하드웨어 동작 |
+| :---: | :--- | :--- |
+| **1** | **Address Calculation** | 명령어 내에 분산되어 있는 즉치값 필드(bits 31:25 및 bits 11:7)를 Imm Gen 모듈이 취합하여 32비트 부호 확장 주소 오프셋을 생성합니다. ALU는 `rs1`에서 읽어온 기저 주소(Base Address)와 이 오프셋을 더하여 최종 메모리 타깃 주소를 계산합니다. |
+| **2** | **Data Path Routing** | `rs2`(bits 24:20) 필드를 통해 레지스터 파일에서 읽어온 `Read Data 2` 값이 Data Memory의 `Write Data` 버스로 직접 연결됩니다. |
+| **3** | **Control Signals** | `MemWrite` 신호가 1로 활성화되어 클록 에지에서 데이터가 메모리에 영구 기록되도록 유도합니다. 해당 타입은 레지스터 쓰기를 수행하지 않으므로 `RegWrite` 신호는 하드웨어적으로 0으로 차단됩니다. |
 
 ![S-Type Datapath](./images/Stype_1.png)
 
 #### 시뮬레이션 결과 및 파형 분석
-`MemWrite` 신호가 High 레벨로 전이됨과 동시에 계산된 주소에 레지스터 데이터가 정확히 복사되어 기입되는 과정을 파형으로 입증했습니다.
+| 검증 항목 | 파형 분석 결과 |
+| :--- | :--- |
+| **데이터 기입(Write) 타이밍** | `MemWrite` 신호가 High 레벨로 전이됨과 동시에 계산된 주소에 레지스터 데이터가 정확히 복사되어 기입되는 과정을 파형으로 입증했습니다. |
 
 ![S-Type Simulation](./images/Stype_2.png)
 
@@ -90,14 +103,18 @@ S-Type 명령어는 레지스터에 저장된 데이터를 외부 Data Memory에
 B-Type 명령어는 조건에 따라 프로그램의 실행 흐름을 제어하는 조건부 분기 명령어입니다. (`BEQ`, `BNE`, `BLT`, `BGE` 등)
 
 #### 데이터패스(Datapath) 메커니즘
-1.  **Branch Target Address Calculation:** 현재 PC 값과 명령어에서 추출된 12비트 즉치값(1비트 왼쪽 시프트 및 부호 확장 적용)을 별도의 가산기를 통해 합산하여 분기 목적지 주소(`PC + Imm`)를 생성합니다.
-2.  **Condition Evaluation:** Register File에서 인출된 `Read Data 1`과 `Read Data 2`를 ALU로 입력시켜 가산/감산을 통해 두 값이 같은지 혹은 대소 관계가 어떠한지 판별합니다. 조건이 성립되면 ALU의 `Zero` 플래그 또는 내부 비교 신호가 활성화됩니다.
-3.  **Next PC Selection:** Control Unit의 `Branch` 제어 신호와 ALU의 조건 성립 신호가 AND 게이트를 통과하여 `PCSrc` 신호를 형성합니다. 조건이 참(`btaken = 1`)이면 다음 PC 값으로 `PC + Imm` 주소가 멀티플렉서(MUX)를 통해 선택되고, 거짓이면 `PC + 4`가 선택됩니다.
+| 진행 단계 | 동작 명칭 | 상세 하드웨어 동작 |
+| :---: | :--- | :--- |
+| **1** | **Branch Target Address Calculation** | 현재 PC 값과 명령어에서 추출된 12비트 즉치값(1비트 왼쪽 시프트 및 부호 확장 적용)을 별도의 가산기를 통해 합산하여 분기 목적지 주소(`PC + Imm`)를 생성합니다. |
+| **2** | **Condition Evaluation** | Register File에서 인출된 `Read Data 1`과 `Read Data 2`를 ALU로 입력시켜 가산/감산을 통해 두 값이 같은지 혹은 대소 관계가 어떠한지 판별합니다. 조건이 성립되면 ALU의 `Zero` 플래그 또는 내부 비교 신호가 활성화됩니다. |
+| **3** | **Next PC Selection** | Control Unit의 `Branch` 제어 신호와 ALU의 조건 성립 신호가 AND 게이트를 통과하여 `PCSrc` 신호를 형성합니다. 조건이 참(`btaken = 1`)이면 다음 PC 값으로 `PC + Imm` 주소가 멀티플렉서(MUX)를 통해 선택되고, 거짓이면 `PC + 4`가 선택됩니다. |
 
 ![B-Type Datapath](./images/Btype_1.png)
 
 #### 시뮬레이션 결과 및 파형 분석
-조건이 참일 때 PC가 순차 증가하지 않고 즉치값만큼 점프하여 비연속적인 주소의 명령어를 인출하는 분기 메커니즘의 정상 동작을 검증했습니다.
+| 검증 항목 | 파형 분석 결과 |
+| :--- | :--- |
+| **분기(Branch) 전이 동작** | 조건이 참일 때 PC가 순차 증가하지 않고 즉치값만큼 점프하여 비연속적인 주소의 명령어를 인출하는 분기 메커니즘의 정상 동작을 검증했습니다. |
 
 ![B-Type Simulation](./images/Btype_2.png)
 
@@ -107,31 +124,58 @@ B-Type 명령어는 조건에 따라 프로그램의 실행 흐름을 제어하�
 U-Type 명령어는 상위 20비트 대형 즉치값 데이터를 다루기 위해 할당된 특수 구조입니다.
 
 #### 데이터패스(Datapath) 메커니즘
-* **LUI (Load Upper Immediate):** 명령어의 bits 31:12에 위치한 20비트 즉치값을 32비트 데이터의 상위 20비트로 배치하고 하위 12비트는 0으로 채운 뒤, ALU 연산을 우회하거나 그대로 통과시켜 목적지 레지스터 `rd`에 직접 로드합니다.
-* **AUIPC (Add Upper Immediate to PC):** 상위 20비트 즉치값을 형성한 뒤, 현재 가리키고 있는 PC 값과 합산하여 주소를 계산하고 그 결과를 `rd`에 저장하여 상대 주소 지정을 가능하게 합니다.
-
-![U-Type Datapath](./images/Utype_1.png)
+| 명령어 | 상세 하드웨어 동작 |
+| :--- | :--- |
+| **LUI (Load Upper Immediate)** | 명령어의 bits 31:12에 위치한 20비트 즉치값을 32비트 데이터의 상위 20비트로 배치하고 하위 12비트는 0으로 채운 뒤, ALU 연산을 우회하거나 그대로 통과시켜 목적지 레지스터 `rd`에 직접 로드합니다. |
+| **AUIPC (Add Upper Immediate to PC)** | 상위 20비트 즉치값을 형성한 뒤, 현재 가리키고 있는 PC 값과 합산하여 주소를 계산하고 그 결과를 `rd`에 저장하여 상대 주소 지정을 가능하게 합니다. |
 
 #### 시뮬레이션 결과 및 파형 분석
-상위 비트 필드에 데이터가 깨짐 없이 적재되는 현상과 PC 합산 연산이 하드웨어 루프 안에서 정합성을 유지함을 시뮬레이션 파형으로 확인하였습니다.
+| 검증 항목 | 파형 분석 결과 |
+| :--- | :--- |
+| **상위 비트 래치 및 정합성** | 상위 비트 필드에 데이터가 깨짐 없이 적재되는 현상과 PC 합산 연산이 하드웨어 루프 안에서 정합성을 유지함을 시뮬레이션 파형으로 확인하였습니다. |
 
 ![U-Type Simulation](./images/Utype_2.png)
 
 ---
 
-### 3.6 J-Type Instructions (JAL / JALR)
-J-Type 명령어는 함수 호출이나 무조건적 점프를 구현하는 명령어입니다.
+### 3.6 Jump Instructions (JAL / JALR)
 
-#### 데이터패스(Datapath) 메커니즘
-* **JAL (Jump and Link):** 20비트 즉치값을 부호 확장 및 시프트하여 현재 `PC`와 더해 무조건 점프할 타깃 주소를 만들고 PC를 강제 갱신합니다. 동시에 복귀 주소인 `PC + 4` 데이터를 Register File의 `rd` 레지스터에 저장(`Link` 동작)합니다.
-* **JALR (Jump and Link Register):** `rs1`에서 읽어온 베이스 레지스터 값에 12비트 즉치값을 더하여 타깃 주소를 동적으로 계산하며, 마찬가지로 `PC + 4`를 `rd`에 대입합니다.
+점프 명령어는 프로그램 카운터(PC)를 비연속적인 주소로 갱신하여 무조건 분기 및 서브루틴 호출을 수행하며, 동시에 복귀 주소(`PC + 4`)를 레지스터에 저장(Link)하는 동작을 단일 사이클 내에 수행합니다. 
 
-![J-Type Datapath](./images/Jtype_1.png)
+#### 1. JAL (Jump and Link) 명령어
+J-Type 포맷을 사용하며, 현재 PC 값을 기준으로 오프셋을 더해 상대적인 타깃 주소를 계산합니다.
 
-#### 시뮬레이션 결과 및 파형 분석
-무조건적 주소 점프가 일어남과 동시에 링크 레지스터(일반적으로 `ra` 레지스터)에 `PC + 4` 주소값이 정상적으로 래치되는 것을 검증하였습니다.
+| 동작 파트 | 데이터패스 상세 메커니즘 |
+| :--- | :--- |
+| **타깃 주소 연산** | 명령어에 인코딩된 20비트 즉치값(imm[20\|10:1\|11\|19:12])을 Immediate Generator 모듈에서 32비트로 부호 확장(Sign-Extension)합니다. 이 오프셋 값과 현재 PC 값을 전용 가산기(Adder)를 통해 합산하여 최종 타깃 주소(`PC + imm`)를 산출합니다. |
+| **Link 동작 (복귀 주소 저장)** | 점프가 수행되기 전, 원래 다음으로 실행되어야 할 명령어의 주소인 `PC + 4` 값을 별도의 가산기에서 계산하여 Register File의 목적지 레지스터(`rd`)에 기입합니다. 이때 `RegWrite` 제어 신호가 1로 활성화됩니다. |
+| **PC 갱신** | Control Unit의 `Jump` 신호가 1로 활성화되어, 다음 클록 상승 에지(Rising Edge)에서 멀티플렉서(MUX)를 거친 타깃 주소(`PC + imm`)가 PC 레지스터에 래치(Latch)됩니다. |
 
-![J-Type Simulation](./images/Jtype_2.png)
+![JAL Datapath](./images/JAL_Datapath.png)
+
+---
+
+#### 2. JALR (Jump and Link Register) 명령어
+I-Type 포맷을 사용하며, 레지스터에 저장된 베이스 주소(Base Address)를 바탕으로 오프셋을 더해 절대 주소로 분기합니다.
+
+| 동작 파트 | 데이터패스 상세 메커니즘 |
+| :--- | :--- |
+| **타깃 주소 연산** | 명령어의 상위 12비트 즉치값을 추출해 부호 확장합니다. Register File에서 인출한 `rs1` 데이터 값과 부호 확장된 즉치값을 ALU로 전달하여 덧셈(`rs1 + imm`) 연산을 수행합니다. RISC-V 규격에 맞추어 연산된 주소의 최하위 비트(LSB)는 하드웨어적으로 0으로 마스킹(Masking) 처리됩니다. |
+| **Link 동작 (복귀 주소 저장)** | JAL과 동일하게 `PC + 4` 값을 Register File의 `rd` 레지스터에 저장합니다. 순수 분기 목적으로만 사용할 경우 `rd`를 0번 레지스터(`x0`)로 지정하여 쓰기 동작을 무효화합니다. |
+| **PC 갱신** | ALU의 연산 결과(`rs1 + imm`)가 PC 입력 멀티플렉서(MUX)를 거쳐 다음 클록 에지에 PC 레지스터로 업데이트됩니다. |
+
+![JALR Datapath](./images/JALR_Datapath.png)
+
+
+#### JAL / JALR 시뮬레이션 결과 및 파형 분석 종합
+| 검증 항목 | 파형 분석 결과 |
+| :--- | :--- |
+| **제어 신호 및 PC 전이** | 시뮬레이션 파형에서 `Jump` 제어 신호가 High(1) 레벨일 때, `pc` 레지스터 값이 `PC + 4`로 순차 증가하지 않고 가산기에서 연산된 타깃 주소로 즉시 전이됨을 확인했습니다. |
+| **복귀 주소(Link) 기입** | 이와 동시에 Register File의 쓰기 데이터 버스(`wdata`)에 `PC + 4` 값이 인가되어, 서브루틴 종료 후 되돌아올 복귀 주소가 지정된 `rd` 레지스터에 정상적으로 쓰기(Write-Back)됨을 하드웨어 타이밍상으로 검증했습니다. |
+| **JALR 절대 주소 연산** | 파형 분석을 통해 `rs1` 버스의 데이터와 `imm` 버스의 값이 ALU를 거쳐 올바른 타깃 주소로 계산되어 출력되는 과정을 확인했습니다. |
+| **동시 병렬 처리 입증** | 계산된 타깃 주소가 다음 `pc`로 갱신됨과 동시에, `RegWrite` 신호에 의해 `PC + 4` 주소가 레지스터 파일에 충돌 없이 동시 기록되는 병렬 처리 동작이 설계 의도대로 완결됨을 입증했습니다. |
+
+![JALR Simulation](./images/JALR_Simulation.png)
 
 ---
 
